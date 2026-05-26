@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Password Strength Analyzer</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tablericons/2.47.0/webfont/tabler-icons.min.css" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #ffffff;
+      --bg2: #f5f5f4;
+      --bg3: #eeede9;
+      --text: #1a1a18;
+      --text2: #5f5e5a;
+      --text3: #888780;
+      --border: rgba(0,0,0,0.12);
+      --border2: rgba(0,0,0,0.22);
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "Cascadia Code", "Fira Code", "Consolas", monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1e1e1c;
+        --bg2: #282825;
+        --bg3: #323230;
+        --text: #f0efe9;
+        --text2: #b4b2a9;
+        --text3: #888780;
+        --border: rgba(255,255,255,0.10);
+        --border2: rgba(255,255,255,0.18);
+      }
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg3);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .container { width: 100%; max-width: 620px; }
+
+    header { margin-bottom: 1.5rem; }
+    header h1 { font-size: 22px; font-weight: 500; color: var(--text); display: flex; align-items: center; gap: 10px; }
+    header p { font-size: 14px; color: var(--text2); margin-top: 4px; }
+
+    .card {
+      background: var(--bg);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+
+    .label { font-size: 13px; color: var(--text2); margin-bottom: 6px; }
+
+    .pw-row { display: flex; gap: 8px; align-items: center; }
+
+    input[type="text"], input[type="password"] {
+      flex: 1;
+      height: 36px;
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius-md);
+      background: var(--bg2);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 15px;
+      padding: 0 12px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus { border-color: #378ADD; box-shadow: 0 0 0 3px rgba(55,138,221,0.15); }
+
+    button {
+      height: 36px;
+      background: transparent;
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius-md);
+      color: var(--text2);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      padding: 0 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+    button:hover { background: var(--bg2); }
+    button:active { transform: scale(0.98); }
+
+    .meter-bar { height: 8px; border-radius: 99px; background: var(--bg2); margin: 12px 0 6px; overflow: hidden; }
+    .meter-fill { height: 100%; border-radius: 99px; transition: width 0.35s ease, background 0.35s ease; width: 0%; background: #E24B4A; }
+
+    .strength-row { display: flex; align-items: center; justify-content: space-between; }
+    .strength-label { font-size: 13px; font-weight: 500; color: var(--text3); }
+    .crack-time { font-size: 12px; color: var(--text3); }
+
+    .criteria-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 14px; }
+    .crit { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text3); }
+    .crit.pass { color: #0F6E56; }
+    .crit i { font-size: 15px; }
+
+    .stats-row { display: flex; gap: 12px; margin-bottom: 1rem; }
+    .stat { flex: 1; background: var(--bg2); border-radius: var(--radius-md); padding: 10px 12px; }
+    .stat-num { font-size: 20px; font-weight: 500; color: var(--text); }
+    .stat-lbl { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+    .section-title { font-size: 13px; font-weight: 500; color: var(--text2); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+
+    .suggestion-list { list-style: none; }
+    .suggestion-list li { display: flex; align-items: flex-start; gap: 8px; padding: 7px 0; border-bottom: 0.5px solid var(--border); font-size: 13px; color: var(--text2); line-height: 1.5; }
+    .suggestion-list li:last-child { border-bottom: none; }
+    .suggestion-list li i { font-size: 15px; color: #185FA5; flex-shrink: 0; margin-top: 1px; }
+
+    .alt-pill {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--bg2); border-radius: var(--radius-md);
+      padding: 10px 12px; margin-bottom: 6px;
+      border: 0.5px solid var(--border); cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .alt-pill:hover { background: var(--bg); border-color: var(--border2); }
+    .alt-pill:last-child { margin-bottom: 0; }
+    .alt-name { font-size: 11px; color: var(--text2); margin-bottom: 3px; }
+    .alt-pw { font-family: var(--font-mono); font-size: 13px; color: var(--text); word-break: break-all; }
+    .alt-meta { text-align: right; flex-shrink: 0; margin-left: 12px; }
+    .alt-bits { font-size: 11px; color: var(--text3); }
+    .copy-lbl { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+    .empty-state { text-align: center; color: var(--text3); font-size: 14px; padding: 1.5rem 0; }
+    .empty-state i { font-size: 30px; display: block; margin-bottom: 8px; }
+
+    footer { text-align: center; font-size: 12px; color: var(--text3); margin-top: 1rem; padding-bottom: 1rem; }
+    footer a { color: #185FA5; text-decoration: none; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1><i class="ti ti-shield-lock" aria-hidden="true"></i> Password Strength Analyzer</h1>
+    <p>Evaluate your password security and get stronger alternatives instantly.</p>
+  </header>
+
+  <!-- Input card -->
+  <div class="card">
+    <p class="label">Enter a password to analyze</p>
+    <div class="pw-row">
+      <input id="pw-input" type="password" placeholder="Type your password…" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Password input" />
+      <button id="toggle-btn" onclick="toggleVis()" aria-label="Toggle password visibility">
+        <i class="ti ti-eye" id="eye-icon" aria-hidden="true"></i> Show
+      </button>
+    </div>
+    <div class="meter-bar"><div class="meter-fill" id="meter"></div></div>
+    <div class="strength-row">
+      <span class="strength-label" id="strength-lbl">No password entered</span>
+      <span class="crack-time" id="crack-time"></span>
+    </div>
+    <div class="criteria-grid" id="crit-grid"></div>
+  </div>
+
+  <!-- Stats row -->
+  <div class="stats-row" id="stats-row" style="display:none;">
+    <div class="stat"><div class="stat-num" id="s-len">0</div><div class="stat-lbl">Length</div></div>
+    <div class="stat"><div class="stat-num" id="s-pool">0</div><div class="stat-lbl">Char pool</div></div>
+    <div class="stat"><div class="stat-num" id="s-entropy">0</div><div class="stat-lbl">Entropy (bits)</div></div>
+    <div class="stat"><div class="stat-num" id="s-score">0/5</div><div class="stat-lbl">Score</div></div>
+  </div>
+
+  <!-- Suggestions -->
+  <div class="card">
+    <p class="section-title"><i class="ti ti-bulb" aria-hidden="true"></i> Suggestions</p>
+    <div id="suggest-body">
+      <div class="empty-state"><i class="ti ti-lock" aria-hidden="true"></i>Waiting for input…</div>
+    </div>
+  </div>
+
+  <!-- Alternatives -->
+  <div class="card">
+    <p class="section-title"><i class="ti ti-wand" aria-hidden="true"></i> Stronger alternatives — click to copy</p>
+    <div id="alts-body">
+      <div class="empty-state"><i class="ti ti-key" aria-hidden="true"></i>Analyze a password to generate alternatives</div>
+    </div>
+  </div>
+
+  <footer>
+    Built with vanilla JS &amp; HTML &bull; <a href="https://github.com" target="_blank" rel="noopener">View on GitHub</a>
+  </footer>
+</div>
+
+<script>
+  const COMMON = new Set(["password","123456","qwerty","letmein","welcome","monkey","dragon","master","shadow","sunshine","princess","football","baseball","abc123","iloveyou","admin","login","superman","batman","trustno1","pass","hello","test","guest","root","user","changeme","secret"]);
+  const WORDS = ["azure","maple","thunder","prism","cobalt","nexus","silent","orbit","delta","forge","blaze","echo","zenith","canyon","mystic","pixel","lunar","cosmic","ridge","swift","cedar","ember","vault","storm","frost","onyx","brave","solar","tide","glint","spark","amber","nova","pilot","scout","vivid","crisp","dusk","flare","globe","haze","isle","jade","kneel","lance","mire","noble","opal","plum","quill","roam","sage","token","ultra","venom","warp","xray","yacht","zinc"];
+  const SYMS = "!@#$%^&*?";
+  const LOWERS = "abcdefghijklmnopqrstuvwxyz";
+  const UPPERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const NUMS = "0123456789";
+  const SPECIALS = "!@#$%^&*()-_=+[]{}|;:,.<>?";
+
+  let visible = false;
+  const inp = document.getElementById("pw-input");
+  inp.addEventListener("input", analyze);
+
+  function toggleVis() {
+    visible = !visible;
+    inp.type = visible ? "text" : "password";
+    document.getElementById("eye-icon").className = visible ? "ti ti-eye-off" : "ti ti-eye";
+    document.getElementById("toggle-btn").innerHTML = visible
+      ? '<i class="ti ti-eye-off" aria-hidden="true"></i> Hide'
+      : '<i class="ti ti-eye" aria-hidden="true"></i> Show';
+  }
+
+  function poolSize(pw) {
+    let p = 0;
+    if (/[a-z]/.test(pw)) p += 26;
+    if (/[A-Z]/.test(pw)) p += 26;
+    if (/[0-9]/.test(pw)) p += 10;
+    if (/[^a-zA-Z0-9]/.test(pw)) p += 32;
+    return p;
+  }
+
+  function entropy(pw) {
+    const pool = poolSize(pw);
+    return pool > 0 ? Math.round(pw.length * Math.log2(pool)) : 0;
+  }
+
+  function crackTime(bits) {
+    const secs = Math.pow(2, bits) / 1e10;
+    if (secs < 1) return "instant";
+    if (secs < 60) return Math.round(secs) + "s";
+    if (secs < 3600) return Math.round(secs / 60) + " min";
+    if (secs < 86400) return Math.round(secs / 3600) + " hrs";
+    if (secs < 31536000) return Math.round(secs / 86400) + " days";
+    if (secs < 3153600000) return Math.round(secs / 31536000) + " yrs";
+    return "> 100 yrs";
+  }
+
+  function score(pw) {
+    if (!pw) return 0;
+    let s = 0;
+    if (pw.length >= 8) s++;
+    if (pw.length >= 12) s++;
+    if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) s++;
+    if (/[0-9]/.test(pw)) s++;
+    if (/[^a-zA-Z0-9]/.test(pw)) s++;
+    if (COMMON.has(pw.toLowerCase())) s = Math.min(s, 1);
+    if (/(.)\1{2,}/.test(pw)) s = Math.max(0, s - 1);
+    if (/^(abc|qwerty|123|zxc)/i.test(pw)) s = Math.max(0, s - 1);
+    return Math.min(s, 5);
+  }
+
+  const COLORS = ["#E24B4A","#D85A30","#BA7517","#1D9E75","#0F6E56"];
+  const LABELS = ["Very weak","Weak","Fair","Strong","Very strong"];
+  const LABEL_COLORS = ["#A32D2D","#993C1D","#854F0B","#0F6E56","#085041"];
+
+  function analyze() {
+    const pw = inp.value;
+    const sc = score(pw);
+    const ent = entropy(pw);
+    const pool = poolSize(pw);
+    const crack = pw.length ? crackTime(ent) : "";
+    const idx = Math.max(0, sc - 1);
+
+    const m = document.getElementById("meter");
+    m.style.width = pw.length ? Math.max(8, (sc / 5) * 100) + "%" : "0%";
+    m.style.background = pw.length ? COLORS[idx] : "#E24B4A";
+
+    const lbl = document.getElementById("strength-lbl");
+    const ct = document.getElementById("crack-time");
+    if (!pw.length) {
+      lbl.textContent = "No password entered";
+      lbl.style.color = "var(--text3)";
+      ct.textContent = "";
+    } else {
+      lbl.textContent = LABELS[idx];
+      lbl.style.color = LABEL_COLORS[idx];
+      ct.textContent = "Crack time: ~" + crack;
+    }
+
+    renderCriteria(pw);
+
+    const statsRow = document.getElementById("stats-row");
+    if (pw.length) {
+      statsRow.style.display = "flex";
+      document.getElementById("s-len").textContent = pw.length;
+      document.getElementById("s-pool").textContent = pool;
+      document.getElementById("s-entropy").textContent = ent;
+      document.getElementById("s-score").textContent = sc + "/5";
+    } else {
+      statsRow.style.display = "none";
+    }
+
+    renderSuggestions(pw, sc);
+    renderAlternatives(pw);
+  }
+
+  function renderCriteria(pw) {
+    const checks = [
+      { label: "8+ characters", pass: pw.length >= 8 },
+      { label: "12+ characters", pass: pw.length >= 12 },
+      { label: "Uppercase letter", pass: /[A-Z]/.test(pw) },
+      { label: "Lowercase letter", pass: /[a-z]/.test(pw) },
+      { label: "Number", pass: /[0-9]/.test(pw) },
+      { label: "Special character", pass: /[^a-zA-Z0-9]/.test(pw) },
+      { label: "No repeated chars", pass: pw.length > 0 && !/(.)\1{2,}/.test(pw) },
+      { label: "Not a common word", pass: pw.length > 0 && !COMMON.has(pw.toLowerCase()) },
+    ];
+    document.getElementById("crit-grid").innerHTML = checks.map(c =>
+      `<div class="crit ${c.pass ? "pass" : "fail"}">
+        <i class="ti ${c.pass ? "ti-circle-check" : "ti-circle"}" aria-hidden="true"></i>
+        <span>${c.label}</span>
+      </div>`
+    ).join("");
+  }
+
+  function renderSuggestions(pw, sc) {
+    const body = document.getElementById("suggest-body");
+    if (!pw.length) {
+      body.innerHTML = '<div class="empty-state"><i class="ti ti-lock" aria-hidden="true"></i>Waiting for input…</div>';
+      return;
+    }
+    const tips = [];
+    if (pw.length < 8) tips.push({ icon: "ti-ruler", text: "Use at least 8 characters — 12 or more is ideal for strong security." });
+    else if (pw.length < 12) tips.push({ icon: "ti-ruler", text: "Good length! Bumping to 12+ characters increases resistance to brute force attacks." });
+    if (!/[A-Z]/.test(pw)) tips.push({ icon: "ti-arrow-up", text: "Add at least one uppercase letter to expand the character pool." });
+    if (!/[a-z]/.test(pw)) tips.push({ icon: "ti-arrow-down", text: "Include lowercase letters alongside any uppercase for better variety." });
+    if (!/[0-9]/.test(pw)) tips.push({ icon: "ti-123", text: "Sprinkle in a number — avoid predictable sequences like '123' or '2024'." });
+    if (!/[^a-zA-Z0-9]/.test(pw)) tips.push({ icon: "ti-at", text: "Special characters (!@#$%^&*) dramatically increase complexity." });
+    if (COMMON.has(pw.toLowerCase())) tips.push({ icon: "ti-alert-triangle", text: "This is one of the most commonly used passwords. Change it immediately!" });
+    if (/(.)\1{2,}/.test(pw)) tips.push({ icon: "ti-minus", text: "Repeated characters reduce effective entropy. Mix things up." });
+    if (/^(abc|qwerty|123|zxc)/i.test(pw)) tips.push({ icon: "ti-keyboard", text: "Keyboard patterns like 'qwerty' are among the first guesses in attacks." });
+    if (sc >= 4) tips.push({ icon: "ti-shield-check", text: "Great password! Use a password manager to store it safely." });
+    if (!tips.length) tips.push({ icon: "ti-check", text: "Solid password. Keep it unique — don't reuse it across different services." });
+
+    body.innerHTML = `<ul class="suggestion-list">${tips.map(t =>
+      `<li><i class="ti ${t.icon}" aria-hidden="true"></i><span>${t.text}</span></li>`
+    ).join("")}</ul>`;
+  }
+
+  function randFrom(str) { return str[Math.floor(Math.random() * str.length)]; }
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function genPassphrase() {
+    const w = () => WORDS[Math.floor(Math.random() * WORDS.length)];
+    const words = [w(), w(), w()];
+    words[0] = words[0].charAt(0).toUpperCase() + words[0].slice(1);
+    return words.join("-") + (Math.floor(Math.random() * 900) + 100) + randFrom(SYMS);
+  }
+  function genRandom(len) {
+    const pool = LOWERS + UPPERS + NUMS + SPECIALS;
+    const required = [randFrom(LOWERS), randFrom(UPPERS), randFrom(NUMS), randFrom(SPECIALS)];
+    const rest = Array.from({ length: len - 4 }, () => randFrom(pool));
+    return shuffle([...required, ...rest]).join("");
+  }
+  function genPronounce() {
+    const cons = "bcdfghjklmnprstvwxyz", vow = "aeiou";
+    let pw = "";
+    for (let i = 0; i < 4; i++) pw += randFrom(cons) + randFrom(vow) + (Math.random() > .5 ? randFrom(cons) : "");
+    pw = pw.charAt(0).toUpperCase() + pw.slice(1);
+    return pw + (Math.floor(Math.random() * 9000) + 1000) + randFrom(SYMS);
+  }
+
+  function renderAlternatives(pw) {
+    const body = document.getElementById("alts-body");
+    if (!pw.length) {
+      body.innerHTML = '<div class="empty-state"><i class="ti ti-key" aria-hidden="true"></i>Analyze a password to generate alternatives</div>';
+      return;
+    }
+    const alts = [
+      { label: "Passphrase", desc: "Memorable words", pw: genPassphrase() },
+      { label: "Random 16-char", desc: "Maximum entropy", pw: genRandom(16) },
+      { label: "Pronounceable", desc: "Easier to recall", pw: genPronounce() },
+    ];
+    body.innerHTML = alts.map(a => {
+      const e = entropy(a.pw);
+      const id = "cl-" + Math.random().toString(36).slice(2, 7);
+      return `<div class="alt-pill" onclick="copyPw('${a.pw}','${id}')">
+        <div>
+          <div class="alt-name">${a.label} — ${a.desc}</div>
+          <div class="alt-pw">${a.pw}</div>
+        </div>
+        <div class="alt-meta">
+          <div class="alt-bits">${e} bits</div>
+          <div class="copy-lbl" id="${id}">copy</div>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  function copyPw(pw, id) {
+    navigator.clipboard.writeText(pw).then(() => {
+      const el = document.getElementById(id);
+      if (el) { el.textContent = "copied!"; setTimeout(() => el.textContent = "copy", 1500); }
+    });
+  }
+</script>
+</body>
+</html>
