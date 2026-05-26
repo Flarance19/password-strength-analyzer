@@ -104,3 +104,4 @@ All analysis happens entirely in your browser. No password is ever sent to a ser
 ## License
 
 MIT — free to use, modify, and distribute.
+"# password-strength-analyzer" 
